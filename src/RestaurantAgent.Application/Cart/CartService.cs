@@ -144,7 +144,7 @@ public sealed class CartService(IAppDbContext db, ITenantContext tenant)
     internal IQueryable<CartEntity> CartQuery() =>
         db.Carts.Include(c => c.Items).ThenInclude(i => i.Options);
 
-    internal async Task<Conversation> LoadConversationAsync(Guid conversationId, CancellationToken ct) =>
+    internal async Task<Domain.Entities.Conversation> LoadConversationAsync(Guid conversationId, CancellationToken ct) =>
         await db.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId, ct)
         ?? throw new AppException(ErrorCodes.NotFound, "Konuşma bulunamadı.", 404);
 
@@ -154,7 +154,7 @@ public sealed class CartService(IAppDbContext db, ITenantContext tenant)
         return await db.Tenants.Include(t => t.OpeningHours).FirstAsync(t => t.Id == id, ct);
     }
 
-    internal static void EnsureOpenForChanges(Conversation conversation)
+    internal static void EnsureOpenForChanges(Domain.Entities.Conversation conversation)
     {
         switch (conversation.Status)
         {

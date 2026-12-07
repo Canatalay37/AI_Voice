@@ -74,7 +74,7 @@ public sealed class OrderService(
     }
 
     private async Task<ConfirmOrderResult> CreateOrderAsync(
-        Conversation conversation, Tenant restaurant, CartSummary summary, DateTimeOffset now, CancellationToken ct)
+        Domain.Entities.Conversation conversation, Tenant restaurant, CartSummary summary, DateTimeOffset now, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try

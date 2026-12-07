@@ -14,7 +14,7 @@ public interface IAppDbContext
     DbSet<OptionGroup> OptionGroups { get; }
     DbSet<Option> Options { get; }
     DbSet<Customer> Customers { get; }
-    DbSet<Conversation> Conversations { get; }
+    DbSet<Domain.Entities.Conversation> Conversations { get; }
     DbSet<ConversationMessage> ConversationMessages { get; }
     DbSet<Domain.Entities.Cart> Carts { get; }
     DbSet<CartItem> CartItems { get; }

@@ -41,7 +41,7 @@ public sealed class Seeded
     public Task<Guid> NewConversationAsync(Tenant tenant, ConversationStatus status = ConversationStatus.Active) =>
         Factory.WithDbAsync(async ctx =>
         {
-            var c = new Conversation { TenantId = tenant.Id, Channel = ConversationChannel.Text, Status = status };
+            var c = new Domain.Entities.Conversation { TenantId = tenant.Id, Channel = ConversationChannel.Text, Status = status };
             ctx.Conversations.Add(c);
             await ctx.SaveChangesAsync();
             return c.Id;
