@@ -12,6 +12,7 @@ using RestaurantAgent.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
+builder.Services.Configure<OrderingOptions>(builder.Configuration.GetSection(OrderingOptions.Section));
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();

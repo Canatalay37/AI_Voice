@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using RestaurantAgent.Application.Cart;
 using RestaurantAgent.Application.Menu;
 using RestaurantAgent.Application.Restaurant;
 
@@ -12,6 +13,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<MenuAdminService>();
         services.AddScoped<RestaurantInfoService>();
+        services.AddScoped<MenuQueryService>();
+        services.AddScoped<CartService>();
         return services;
     }
 }

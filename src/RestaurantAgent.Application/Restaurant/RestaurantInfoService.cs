@@ -1,17 +1,42 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using RestaurantAgent.Application.Abstractions;
 using RestaurantAgent.Application.Menu;
 using RestaurantAgent.Domain.Entities;
+using RestaurantAgent.Domain.Rules;
 
 namespace RestaurantAgent.Application.Restaurant;
+
+public record RestaurantInfoDto(
+    string Name, string? Address, string? Phone, bool IsOpenNow, IReadOnlyList<string> TodayHours,
+    bool AcceptsDelivery, bool AcceptsPickup, decimal DeliveryFee, decimal MinOrderAmount, string Currency);
 
 public sealed class RestaurantInfoService(
     IAppDbContext db,
     ITenantContext tenant,
     IClock clock,
-    IValidator<RestaurantUpdateRequest> updateValidator)
+    IValidator<RestaurantUpdateRequest> updateValidator,
+    IOptions<OrderingOptions> ordering)
 {
+    /// <summary>Customer-facing info (get_restaurant_info). Today = the tenant's local date.</summary>
+    public async Task<RestaurantInfoDto> GetInfoAsync(CancellationToken ct)
+    {
+        var t = await LoadTenantAsync(ct);
+        var tz = TimeZoneInfo.FindSystemTimeZoneById(t.TimeZone);
+        var today = TimeZoneInfo.ConvertTime(clock.UtcNow, tz).DayOfWeek;
+        var hours = OpeningSchedule.RangesFor(t.OpeningHours, today)
+            .Select(r => $"{r.Opens:HH\\:mm}–{r.Closes:HH\\:mm}")
+            .ToList();
+        return new RestaurantInfoDto(
+            t.Name, t.Address, t.Phone, IsOpen(t, clock.UtcNow, ordering.Value), hours,
+            t.AcceptsDelivery, t.AcceptsPickup, t.DeliveryFee, t.MinOrderAmount, t.Currency);
+    }
+
+    /// <summary>Opening-hours check honoring Ordering:IgnoreOpeningHours.</summary>
+    public static bool IsOpen(Tenant t, DateTimeOffset utcNow, OrderingOptions options) =>
+        options.IgnoreOpeningHours || OpeningSchedule.IsOpen(t.OpeningHours, utcNow, t.TimeZone);
+
     public async Task<RestaurantAdminDto> GetAdminAsync(CancellationToken ct)
     {
         var t = await LoadTenantAsync(ct);
