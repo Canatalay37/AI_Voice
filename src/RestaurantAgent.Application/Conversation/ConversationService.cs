@@ -86,7 +86,7 @@ public sealed class ConversationService(
 
         var restaurant = await db.Tenants.FirstAsync(t => t.Id == conversation.TenantId, ct);
         var messages = new List<AiMessage> { new(MessageRole.System, SystemPromptBuilder.Build(restaurant)) };
-        messages.AddRange(history.Select(ToAiMessage));
+        messages.AddRange(ToAiHistory(history));
 
         var traces = new List<ToolCallTrace>();
         try
@@ -168,6 +168,35 @@ public sealed class ConversationService(
 
     private Task<int?> OrderNumberAsync(Guid conversationId, CancellationToken ct) =>
         db.Orders.Where(o => o.ConversationId == conversationId).Select(o => (int?)o.OrderNumber).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Saved messages as model input. A turn interrupted between a tool call and its result (crash, client
+    /// disconnect) leaves an unanswered call, which the model API rejects on every later request; such calls
+    /// get a synthetic TOOL_FAILED result so the conversation can continue.
+    /// </summary>
+    private static List<AiMessage> ToAiHistory(IReadOnlyList<ConversationMessage> history)
+    {
+        var result = new List<AiMessage>();
+        for (var i = 0; i < history.Count; i++)
+        {
+            var message = ToAiMessage(history[i]);
+            result.Add(message);
+            if (message.ToolCalls is not { Count: > 0 }) continue;
+
+            var answered = new HashSet<string>();
+            while (i + 1 < history.Count && history[i + 1].Role == MessageRole.Tool)
+            {
+                var toolMessage = ToAiMessage(history[++i]);
+                result.Add(toolMessage);
+                if (toolMessage.ToolCallId is not null) answered.Add(toolMessage.ToolCallId);
+            }
+            foreach (var call in message.ToolCalls.Where(c => !answered.Contains(c.Id)))
+                result.Add(new AiMessage(MessageRole.Tool,
+                    ToolExecutor.Error("TOOL_FAILED", "Araç çalıştırılırken işlem yarıda kaldı; gerekirse tekrar çağır."),
+                    ToolCallId: call.Id));
+        }
+        return result;
+    }
 
     private static AiMessage ToAiMessage(ConversationMessage m) => new(
         m.Role, m.Content,

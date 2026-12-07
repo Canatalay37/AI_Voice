@@ -220,4 +220,32 @@ public sealed class ConversationServiceTests(MsSqlFixture db) : IAsyncLifetime
         var ex = await Assert.ThrowsAsync<AppException>(() => Send(Guid.NewGuid(), "x"));
         Assert.Equal(404, ex.StatusCode);
     }
+
+    [Fact]
+    public async Task Interrupted_tool_call_gets_synthetic_result_in_next_request()
+    {
+        var conv = (await Start(_s.Napoli)).ConversationId;
+        // A turn that died after the assistant's tool call was saved but before its result was:
+        await _f.WithDbAsync(async ctx =>
+        {
+            var at = _f.Clock.UtcNow;
+            ctx.ConversationMessages.AddRange(
+                new ConversationMessage { ConversationId = conv, Sequence = 2, Role = MessageRole.User, Content = "menü", CreatedAt = at },
+                new ConversationMessage
+                {
+                    ConversationId = conv, Sequence = 3, Role = MessageRole.Assistant, CreatedAt = at,
+                    ToolCallsJson = "[{\"id\":\"call_lost\",\"name\":\"get_menu\",\"argumentsJson\":\"{}\"}]",
+                },
+                new ConversationMessage { ConversationId = conv, Sequence = 4, Role = MessageRole.Assistant, Content = "Üzgünüm", CreatedAt = at });
+            await ctx.SaveChangesAsync();
+        });
+
+        await Send(conv, "Tekrar deneyelim");
+
+        var sent = Ai.Calls[0];
+        var callIndex = sent.ToList().FindIndex(m => m.ToolCalls?.Any(c => c.Id == "call_lost") == true);
+        var answer = sent[callIndex + 1];
+        Assert.Equal((MessageRole.Tool, "call_lost"), (answer.Role, answer.ToolCallId));
+        Assert.Contains("TOOL_FAILED", answer.Content);
+    }
 }
