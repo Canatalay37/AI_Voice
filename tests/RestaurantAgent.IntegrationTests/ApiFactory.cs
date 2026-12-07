@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RestaurantAgent.Application.Abstractions;
+using RestaurantAgent.Application.Conversation;
 using RestaurantAgent.Infrastructure.Persistence;
 
 namespace RestaurantAgent.IntegrationTests;
@@ -12,6 +13,7 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
 {
     public string ConnectionString { get; } = db.CreateDatabaseConnectionString();
     public FakeClock Clock { get; } = new();
+    public FakeAiChatClient Ai { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -22,6 +24,8 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
         {
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+            services.RemoveAll<IAiChatClient>();
+            services.AddSingleton<IAiChatClient>(Ai);
         });
     }
 

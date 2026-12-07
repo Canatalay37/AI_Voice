@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<CartService>();
         services.AddScoped<OrderService>();
         services.AddScoped<IToolExecutor, ToolExecutor>();
+        services.AddScoped<ConversationService>();
         return services;
     }
 }

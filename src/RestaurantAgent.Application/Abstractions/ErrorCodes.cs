@@ -18,4 +18,5 @@ public static class ErrorCodes
     public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
     public const string UnknownTool = "UNKNOWN_TOOL";
     public const string TenantRequired = "TENANT_REQUIRED";
+    public const string ConcurrentMessage = "CONCURRENT_MESSAGE";
 }
