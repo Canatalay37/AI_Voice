@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RestaurantAgent.API/RestaurantAgent.API.csproj" />
+    <Project Path="src/RestaurantAgent.Application/RestaurantAgent.Application.csproj" />
+    <Project Path="src/RestaurantAgent.Domain/RestaurantAgent.Domain.csproj" />
+    <Project Path="src/RestaurantAgent.Infrastructure/RestaurantAgent.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RestaurantAgent.IntegrationTests/RestaurantAgent.IntegrationTests.csproj" />
+    <Project Path="tests/RestaurantAgent.UnitTests/RestaurantAgent.UnitTests.csproj" />
+  </Folder>
+</Solution>

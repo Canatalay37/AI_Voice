@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>d70a3935-4985-4b8d-8a63-fe5038bdf8a6</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RestaurantAgent.Application\RestaurantAgent.Application.csproj" />
+    <ProjectReference Include="..\RestaurantAgent.Infrastructure\RestaurantAgent.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
