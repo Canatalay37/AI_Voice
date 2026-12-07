@@ -7,12 +7,14 @@ using RestaurantAgent.API.Swagger;
 using RestaurantAgent.Application;
 using RestaurantAgent.Application.Abstractions;
 using RestaurantAgent.Infrastructure;
+using RestaurantAgent.Infrastructure.AI;
 using RestaurantAgent.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.Configure<OrderingOptions>(builder.Configuration.GetSection(OrderingOptions.Section));
+builder.Services.Configure<OpenAiOptions>(builder.Configuration.GetSection(OpenAiOptions.Section));
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();

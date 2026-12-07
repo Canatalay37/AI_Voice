@@ -19,4 +19,6 @@ public static class ErrorCodes
     public const string UnknownTool = "UNKNOWN_TOOL";
     public const string TenantRequired = "TENANT_REQUIRED";
     public const string ConcurrentMessage = "CONCURRENT_MESSAGE";
+    public const string AiNotConfigured = "AI_NOT_CONFIGURED";
+    public const string AiUnavailable = "AI_UNAVAILABLE";
 }

@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RestaurantAgent.Domain\RestaurantAgent.Domain.csproj" />
     <ProjectReference Include="..\..\src\RestaurantAgent.Application\RestaurantAgent.Application.csproj" />
+    <ProjectReference Include="..\..\src\RestaurantAgent.Infrastructure\RestaurantAgent.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
