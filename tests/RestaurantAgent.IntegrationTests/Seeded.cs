@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RestaurantAgent.Application.Abstractions;
+using RestaurantAgent.Application.Cart;
 using RestaurantAgent.Domain.Entities;
 using RestaurantAgent.Domain.Enums;
 using RestaurantAgent.Infrastructure.Persistence;
@@ -58,5 +59,29 @@ public sealed class Seeded
     {
         await using var scope = Scope(tenant);
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    /// <summary>
+    /// A conversation whose cart is ready to confirm, with the summary already read.
+    /// Napoli: 1× Karışık (Büyük) = 340, delivery. Burger: 1× Klasik (Orta) = 210, pickup.
+    /// </summary>
+    public async Task<(Guid ConversationId, CartSummary Summary)> ReadyCartAsync(
+        Tenant tenant, string phone = "05321234567", string name = "Ayşe Yılmaz")
+    {
+        var conv = await NewConversationAsync(tenant);
+        await using var scope = Scope(tenant);
+        var cart = scope.ServiceProvider.GetRequiredService<CartService>();
+        var ct = CancellationToken.None;
+        if (tenant.Id == Napoli.Id)
+        {
+            await cart.AddItemAsync(conv, Product(tenant, "Karışık").Id, 1, [OptionId(tenant, "Karışık", "Büyük")], null, ct);
+            await cart.SetOrderDetailsAsync(conv, new OrderDetailsInput(OrderType.Delivery, name, phone, "Moda Cad. No:5 Kadıköy", null), ct);
+        }
+        else
+        {
+            await cart.AddItemAsync(conv, Product(tenant, "Klasik").Id, 1, [OptionId(tenant, "Klasik", "Orta")], null, ct);
+            await cart.SetOrderDetailsAsync(conv, new OrderDetailsInput(OrderType.Pickup, name, phone, null, null), ct);
+        }
+        return (conv, await cart.GetSummaryAsync(conv, ct));
     }
 }

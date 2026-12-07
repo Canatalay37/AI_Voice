@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using RestaurantAgent.Domain.Entities;
 
@@ -22,5 +23,6 @@ public interface IAppDbContext
     DbSet<OrderItem> OrderItems { get; }
     DbSet<OrderItemOption> OrderItemOptions { get; }
     DatabaseFacade Database { get; }
+    ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

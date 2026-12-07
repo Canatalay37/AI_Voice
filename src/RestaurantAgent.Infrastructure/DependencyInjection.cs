@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RestaurantAgent.Application.Abstractions;
+using RestaurantAgent.Infrastructure.Orders;
 using RestaurantAgent.Infrastructure.Persistence;
 using RestaurantAgent.Infrastructure.Tenancy;
 using RestaurantAgent.Infrastructure.Time;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IOrderNumberAllocator, SqlOrderNumberAllocator>();
         return services;
     }
 }
