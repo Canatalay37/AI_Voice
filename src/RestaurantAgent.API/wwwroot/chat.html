@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Chat — Restaurant Agent (Development)</title>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --line:#dde1e6; --text:#1d2329; --muted:#6b7480; --accent:#2f6fde; --err:#c62828; --ok:#2e7d32; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text); background:var(--bg); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:8px; align-items:center; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header .dev { margin-left:auto; color:var(--muted); font-size:12px; }
+  select, button, input { font:inherit; }
+  select, input { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  button { padding:6px 12px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  main { flex:1; display:grid; grid-template-columns:1fr 340px; min-height:0; }
+  #chat { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  #banner { display:none; padding:8px 14px; font-weight:600; }
+  #banner.order { display:block; background:#e8f5e9; color:var(--ok); }
+  #banner.handoff { display:block; background:#fff3e0; color:#a35a00; }
+  #messages { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px; }
+  .msg { max-width:75%; padding:8px 11px; border-radius:10px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.assistant { background:var(--panel); border:1px solid var(--line); align-self:flex-start; }
+  .msg.user { background:var(--accent); color:#fff; align-self:flex-end; }
+  .msg.error { background:#fdecea; color:var(--err); border:1px solid #f5c2c0; align-self:center; }
+  form { display:flex; gap:8px; padding:10px 14px; background:var(--panel); border-top:1px solid var(--line); }
+  form input { flex:1; }
+  aside { overflow-y:auto; background:var(--panel); }
+  aside h2 { font-size:12px; letter-spacing:.06em; color:var(--muted); margin:0; padding:12px 14px 6px; display:flex; justify-content:space-between; }
+  .section { padding:0 14px 12px; border-bottom:1px solid var(--line); }
+  .line { display:flex; justify-content:space-between; gap:8px; padding:4px 0; }
+  .line .opts, .meta { color:var(--muted); font-size:12px; }
+  .line.unavailable .name, .line.unavailable .price { text-decoration:line-through; color:var(--muted); }
+  .totals .line:last-child { font-weight:700; border-top:1px solid var(--line); margin-top:4px; padding-top:6px; }
+  details { border:1px solid var(--line); border-radius:6px; margin:6px 0; }
+  details summary { padding:5px 8px; cursor:pointer; font-family:ui-monospace, Consolas, monospace; font-size:12px; }
+  details.failed summary { color:var(--err); }
+  pre { margin:0; padding:6px 8px; background:#f3f4f6; font-size:11px; white-space:pre-wrap; word-break:break-all; max-height:220px; overflow:auto; }
+  .empty { color:var(--muted); font-size:12px; padding:4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <label for="tenant">Restoran:</label>
+  <select id="tenant"></select>
+  <button id="newChat" type="button">Yeni konuşma</button>
+  <span class="dev">Yalnızca geliştirme — gerçek müşteriye açık değil</span>
+</header>
+<main>
+  <section id="chat">
+    <div id="banner"></div>
+    <div id="messages"></div>
+    <form id="composer">
+      <input id="text" autocomplete="off" maxlength="2000" placeholder="Mesaj yaz…" disabled>
+      <button id="send" type="submit" disabled>Gönder</button>
+    </form>
+  </section>
+  <aside>
+    <h2><span>SEPET</span><span id="cartVersion"></span></h2>
+    <div class="section" id="cart"><div class="empty">Sepet boş.</div></div>
+    <h2><span>ARAÇ ÇAĞRILARI</span></h2>
+    <div class="section" id="tools"><div class="empty">Henüz araç çağrısı yok.</div></div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
+let sessionId = null;
+let busy = false;
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined && text !== null) e.textContent = text; // never innerHTML: user/AI text is untrusted
+  return e;
+}
+
+function addMessage(role, text) {
+  const box = $("messages");
+  box.appendChild(el("div", "msg " + role, text));
+  box.scrollTop = box.scrollHeight;
+}
+
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.title) || ("HTTP " + res.status));
+  return data;
+}
+
+function setBusy(value) {
+  busy = value;
+  const disabled = value || !sessionId;
+  $("text").disabled = disabled;
+  $("send").disabled = disabled;
+  $("newChat").disabled = value;
+  if (!disabled) $("text").focus();
+}
+
+function setBanner(orderNumber, status) {
+  const b = $("banner");
+  b.className = "";
+  b.textContent = "";
+  if (orderNumber) { b.className = "order"; b.textContent = "Sipariş #" + orderNumber + " oluşturuldu"; }
+  else if (status === "HandedOff") { b.className = "handoff"; b.textContent = "Konuşma bir yetkiliye aktarıldı"; }
+}
+
+function renderCart(cart) {
+  const box = $("cart");
+  box.replaceChildren();
+  $("cartVersion").textContent = cart ? "v" + cart.version : "";
+  if (!cart || cart.lines.length === 0) { box.appendChild(el("div", "empty", "Sepet boş.")); return; }
+
+  for (const line of cart.lines) {
+    const row = el("div", "line" + (line.available ? "" : " unavailable"));
+    const left = el("div");
+    left.appendChild(el("div", "name", line.quantity + "× " + line.productName));
+    if (line.options.length) left.appendChild(el("div", "opts", line.options.map(o => o.name).join(", ")));
+    if (line.note) left.appendChild(el("div", "opts", "Not: " + line.note));
+    if (!line.available) left.appendChild(el("div", "opts", "şu an satışta değil"));
+    row.append(left, el("div", "price", money.format(line.lineTotal)));
+    box.appendChild(row);
+  }
+
+  const totals = el("div", "totals");
+  const pair = (label, value) => { const r = el("div", "line"); r.append(el("span", null, label), el("span", null, value)); totals.appendChild(r); };
+  pair("Ara toplam", money.format(cart.subtotal));
+  pair("Teslimat", money.format(cart.deliveryFee));
+  pair("Toplam", money.format(cart.total));
+  box.appendChild(totals);
+
+  const details = [
+    cart.orderType ? (cart.orderType === "Delivery" ? "Teslimat" : "Gel-al") : null,
+    cart.customerName, cart.customerPhone, cart.orderType === "Delivery" ? cart.deliveryAddress : null,
+  ].filter(Boolean);
+  if (details.length) box.appendChild(el("div", "meta", details.join(" · ")));
+  if (cart.missingDetails.length) box.appendChild(el("div", "meta", "Eksik: " + cart.missingDetails.join(", ")));
+}
+
+function pretty(json) {
+  try { return JSON.stringify(JSON.parse(json), null, 2); } catch { return json; }
+}
+
+function renderTools(calls, reset) {
+  const box = $("tools");
+  if (reset) { box.replaceChildren(el("div", "empty", "Henüz araç çağrısı yok.")); }
+  if (!calls || calls.length === 0) return;
+  box.querySelector(".empty")?.remove();
+  for (const call of calls) {
+    let failed = false;
+    try { failed = "error" in JSON.parse(call.resultJson); } catch { failed = true; }
+    const d = el("details", failed ? "failed" : "");
+    d.appendChild(el("summary", null, call.name + (failed ? " → hata" : " → ok")));
+    d.appendChild(el("pre", null, "argümanlar:\n" + pretty(call.argumentsJson)));
+    d.appendChild(el("pre", null, "sonuç:\n" + pretty(call.resultJson)));
+    box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadTenants() {
+  const tenants = await api("GET", "/api/dev/tenants");
+  const select = $("tenant");
+  select.replaceChildren();
+  for (const t of tenants) {
+    const o = el("option", null, t.name);
+    o.value = t.id;
+    select.appendChild(o);
+  }
+  if (tenants.length === 0) throw new Error("Hiç restoran yok (seed çalıştı mı?).");
+}
+
+async function startConversation() {
+  if (busy || !$("tenant").value) return;
+  setBusy(true);
+  sessionId = null;
+  $("messages").replaceChildren();
+  renderCart(null);
+  renderTools(null, true);
+  setBanner(null, null);
+  try {
+    const r = await api("POST", "/api/chat/sessions", { tenantId: $("tenant").value });
+    sessionId = r.sessionId;
+    addMessage("assistant", r.greeting);
+  } catch (e) {
+    addMessage("error", e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function send(text) {
+  if (busy || !sessionId) return;
+  addMessage("user", text);
+  $("text").value = "";
+  setBusy(true);
+  try {
+    const r = await api("POST", "/api/chat/sessions/" + sessionId + "/messages", { text });
+    addMessage("assistant", r.reply);
+    renderCart(r.cart);
+    renderTools(r.toolCalls, false);
+    setBanner(r.orderNumber, r.status);
+  } catch (e) {
+    addMessage("error", e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$("composer").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("text").value;
+  if (text.trim()) send(text);
+});
+$("newChat").addEventListener("click", startConversation);
+$("tenant").addEventListener("change", startConversation);
+
+loadTenants().then(startConversation).catch(e => addMessage("error", e.message));
+</script>
+</body>
+</html>

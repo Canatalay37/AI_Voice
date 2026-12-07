@@ -49,6 +49,15 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+if (app.Environment.IsDevelopment())
+{
+    // Dev-only test chat page; static files are not served at all outside Development.
+    app.UseStaticFiles();
+    app.MapGet("/chat", (IWebHostEnvironment env) =>
+        Results.File(Path.Combine(env.WebRootPath, "chat.html"), "text/html; charset=utf-8"));
+}
+
 app.UseMiddleware<TenantHeaderMiddleware>();
 app.MapControllers();
 
