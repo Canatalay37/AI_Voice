@@ -35,6 +35,7 @@ Chat endpoint'leri, `/chat`, `/api/dev/*` ve seed **yalnızca Development** orta
 |---|---|
 | `ConnectionStrings:Default` | Docker'daki MSSQL (`sa` / `Your_strong_Passw0rd`, yalnızca yerel geliştirme) |
 | `OpenAI:Model` | Kullanılan model; varsayılan `gpt-4.1-mini`, istediğiniz Chat Completions modeline değiştirilebilir |
+| `OpenAI:Endpoint` | Boş = OpenAI. OpenAI uyumlu başka bir servis için adres, ör. GitHub Models: `https://models.github.ai/inference` (model adı `openai/gpt-4.1-mini`, anahtar olarak `models:read` izinli GitHub token'ı) |
 | `OpenAI:ApiKey` | Repoya girmez; `dotnet user-secrets` ile verilir. Boşsa uygulama açılır, ilk AI çağrısı 503 `AI_NOT_CONFIGURED` döner |
 | `Ordering:IgnoreOpeningHours` | `true` ise restoran her zaman açık sayılır (gece test ederken kullanışlı). Varsayılan `false` |
 | `Seed:Enabled` | `false` ise başlangıçta seed çalışmaz |

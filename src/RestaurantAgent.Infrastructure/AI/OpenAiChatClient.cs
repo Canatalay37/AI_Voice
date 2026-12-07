@@ -11,7 +11,15 @@ namespace RestaurantAgent.Infrastructure.AI;
 public sealed class OpenAiChatClient(IOptions<OpenAiOptions> options, ILogger<OpenAiChatClient> logger) : IAiChatClient
 {
     private readonly Lazy<ChatClient?> _client = new(() =>
-        string.IsNullOrWhiteSpace(options.Value.ApiKey) ? null : new ChatClient(options.Value.Model, options.Value.ApiKey));
+        string.IsNullOrWhiteSpace(options.Value.ApiKey) ? null : CreateClient(options.Value));
+
+    /// <summary>OpenAI by default; any OpenAI-compatible service when Endpoint is set.</summary>
+    public static ChatClient CreateClient(OpenAiOptions o)
+    {
+        var clientOptions = new OpenAI.OpenAIClientOptions();
+        if (!string.IsNullOrWhiteSpace(o.Endpoint)) clientOptions.Endpoint = new Uri(o.Endpoint);
+        return new ChatClient(o.Model, new ApiKeyCredential(o.ApiKey), clientOptions);
+    }
 
     public async Task<AiResponse> CompleteAsync(IReadOnlyList<AiMessage> messages, IReadOnlyList<ToolDefinition> tools, CancellationToken ct)
     {

@@ -1,3 +1,4 @@
+#pragma warning disable OPENAI001 // ChatClient.Endpoint/Model are marked experimental; read-only use in tests
 using OpenAI.Chat;
 using RestaurantAgent.Application.Conversation;
 using RestaurantAgent.Domain.Enums;
@@ -46,5 +47,23 @@ public class OpenAiMappingTests
         var ex = await Assert.ThrowsAsync<RestaurantAgent.Application.Abstractions.AppException>(() =>
             client.CompleteAsync([new AiMessage(MessageRole.User, "x")], ToolDefinitions.All, CancellationToken.None));
         Assert.Equal(("AI_NOT_CONFIGURED", 503), (ex.Code, ex.StatusCode));
+    }
+
+    [Fact]
+    public void Client_uses_configured_endpoint()
+    {
+        var client = OpenAiChatClient.CreateClient(new OpenAiOptions
+        {
+            ApiKey = "test", Model = "openai/gpt-4.1-mini", Endpoint = "https://models.github.ai/inference",
+        });
+        Assert.Equal(new Uri("https://models.github.ai/inference"), client.Endpoint);
+        Assert.Equal("openai/gpt-4.1-mini", client.Model);
+    }
+
+    [Fact]
+    public void Client_defaults_to_openai_without_endpoint()
+    {
+        var client = OpenAiChatClient.CreateClient(new OpenAiOptions { ApiKey = "test", Model = "gpt-4.1-mini" });
+        Assert.Equal("api.openai.com", client.Endpoint.Host);
     }
 }
