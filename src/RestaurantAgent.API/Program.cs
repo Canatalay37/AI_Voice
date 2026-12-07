@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RestaurantAgent.API;
 using RestaurantAgent.API.Middleware;
 using RestaurantAgent.API.Swagger;
 using RestaurantAgent.Application;
@@ -15,7 +16,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Conventions.Add(new DevelopmentOnlyConvention(builder.Environment.IsDevelopment())))
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
     {
@@ -40,6 +41,8 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+    if (!string.Equals(app.Configuration["Seed:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
+        await DevSeeder.SeedAsync(db, CancellationToken.None);
 }
 
 app.UseHttpsRedirection();
