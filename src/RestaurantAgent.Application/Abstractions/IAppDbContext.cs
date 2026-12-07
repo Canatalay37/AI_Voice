@@ -1,0 +1,26 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using RestaurantAgent.Domain.Entities;
+
+namespace RestaurantAgent.Application.Abstractions;
+
+public interface IAppDbContext
+{
+    DbSet<Tenant> Tenants { get; }
+    DbSet<OpeningHour> OpeningHours { get; }
+    DbSet<Category> Categories { get; }
+    DbSet<Product> Products { get; }
+    DbSet<OptionGroup> OptionGroups { get; }
+    DbSet<Option> Options { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<Conversation> Conversations { get; }
+    DbSet<ConversationMessage> ConversationMessages { get; }
+    DbSet<Cart> Carts { get; }
+    DbSet<CartItem> CartItems { get; }
+    DbSet<CartItemOption> CartItemOptions { get; }
+    DbSet<Order> Orders { get; }
+    DbSet<OrderItem> OrderItems { get; }
+    DbSet<OrderItemOption> OrderItemOptions { get; }
+    DatabaseFacade Database { get; }
+    Task<int> SaveChangesAsync(CancellationToken ct = default);
+}
