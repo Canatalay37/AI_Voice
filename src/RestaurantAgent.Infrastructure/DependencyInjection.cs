@@ -12,7 +12,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(configuration.GetConnectionString("Default")));
+        // Connection string is resolved when the context is built, so test hosts can override it.
+        services.AddDbContext<AppDbContext>((sp, o) =>
+            o.UseSqlServer(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

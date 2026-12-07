@@ -1,6 +1,0 @@
-@RestaurantAgent.API_HostAddress = http://localhost:5075
-
-GET {{RestaurantAgent.API_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
