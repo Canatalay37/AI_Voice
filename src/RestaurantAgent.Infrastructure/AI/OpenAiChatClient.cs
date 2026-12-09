@@ -20,6 +20,7 @@ public sealed class OpenAiChatClient(IOptions<OpenAiOptions> options, ILogger<Op
         if (!string.IsNullOrWhiteSpace(o.Endpoint)) clientOptions.Endpoint = new Uri(o.Endpoint);
         return new ChatClient(o.Model, new ApiKeyCredential(o.ApiKey), clientOptions);
     }
+    
 
     public async Task<AiResponse> CompleteAsync(IReadOnlyList<AiMessage> messages, IReadOnlyList<ToolDefinition> tools, CancellationToken ct)
     {
@@ -36,7 +37,9 @@ public sealed class OpenAiChatClient(IOptions<OpenAiOptions> options, ILogger<Op
         }
         catch (ClientResultException ex)
         {
-            logger.LogError(ex, "OpenAI request failed with status {Status}", ex.Status);
+            // The SDK only parses OpenAI-shaped errors; other services' explanations live in the raw body.
+            var body = ex.GetRawResponse()?.Content?.ToString();
+            logger.LogError(ex, "OpenAI request failed with status {Status}. Response body: {Body}", ex.Status, body);
             throw new AppException(ErrorCodes.AiUnavailable, "Yapay zekâ servisine şu anda ulaşılamıyor.", 502);
         }
     }

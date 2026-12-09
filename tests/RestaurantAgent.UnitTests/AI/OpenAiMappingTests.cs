@@ -1,4 +1,5 @@
 #pragma warning disable OPENAI001 // ChatClient.Endpoint/Model are marked experimental; read-only use in tests
+using System.ClientModel.Primitives;
 using OpenAI.Chat;
 using RestaurantAgent.Application.Conversation;
 using RestaurantAgent.Domain.Enums;
@@ -65,5 +66,26 @@ public class OpenAiMappingTests
     {
         var client = OpenAiChatClient.CreateClient(new OpenAiOptions { ApiKey = "test", Model = "gpt-4.1-mini" });
         Assert.Equal("api.openai.com", client.Endpoint.Host);
+    }
+
+    [Fact]
+    public void Provider_data_on_tool_calls_survives_round_trip()
+    {
+        // Gemini 3 attaches a thought_signature to each tool call and requires it back on the next request.
+        const string completionJson = """
+            {"id":"r1","object":"chat.completion","created":0,"model":"gemini-3.5-flash",
+             "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,
+               "tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_menu","arguments":"{}"},
+                 "extra_content":{"google":{"thought_signature":"SIG-123"}}}]}}]}
+            """;
+        var completion = ModelReaderWriter.Read<ChatCompletion>(BinaryData.FromString(completionJson))!;
+
+        var response = OpenAiMapping.FromCompletion(completion);
+        var call = Assert.Single(response.ToolCalls);
+        Assert.Equal(("call_1", "get_menu"), (call.Id, call.Name));
+
+        var sentBack = OpenAiMapping.ToChatMessages([new AiMessage(MessageRole.Assistant, null, response.ToolCalls)]);
+        var json = ModelReaderWriter.Write(sentBack[0]).ToString();
+        Assert.Contains("SIG-123", json);
     }
 }
