@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RestaurantAgent.Domain.Entities;
 using RestaurantAgent.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using RestaurantAgent.Application.Auth;
 using RestaurantAgent.Infrastructure.Auth;
 
 namespace RestaurantAgent.IntegrationTests.Auth;
@@ -122,13 +125,14 @@ public sealed class AuthTests(MsSqlFixture db) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Change_password_with_wrong_current_is_401()
+    public async Task Change_password_with_wrong_current_is_400_not_401()
     {
+        // 401 would read as "session expired" to a client and log the user out over a typo.
         var client = await _f.AdminClientAsync();
         var res = await client.PostJsonAsync("/api/auth/change-password",
             new { currentPassword = "yanlis", newPassword = "YeniSifre456!" });
-        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
-        Assert.Equal("INVALID_CREDENTIALS", await res.ProblemCodeAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal("INVALID_CURRENT_PASSWORD", await res.ProblemCodeAsync());
     }
 
     [Fact]
@@ -160,5 +164,42 @@ public sealed class AuthTests(MsSqlFixture db) : IAsyncLifetime
         var blocked = await client.PostJsonAsync("/api/auth/login", new { email = "x@test.local", password = "yanlis-sifre" });
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         Assert.Equal("TOO_MANY_REQUESTS", await blocked.ProblemCodeAsync());
+    }
+
+    private sealed class CountingPasswordService : IPasswordService
+    {
+        private readonly PasswordService _inner = new();
+        public int VerifyCalls;
+        public string Hash(string password) => _inner.Hash(password);
+        public bool Verify(string hash, string password) { Interlocked.Increment(ref VerifyCalls); return _inner.Verify(hash, password); }
+    }
+
+    [Theory]
+    [InlineData("unknown-email")]
+    [InlineData("inactive-user")]
+    [InlineData("wrong-password")]
+    public async Task Every_failed_login_runs_exactly_one_password_check(string scenario)
+    {
+        // Equal work on every path, so response time does not reveal which e-mails are registered.
+        var spy = new CountingPasswordService();
+        await using var f = new ApiFactory(db, services: s =>
+        {
+            s.RemoveAll<IPasswordService>();
+            s.AddSingleton<IPasswordService>(spy);
+        });
+        if (scenario == "inactive-user")
+            await f.WithDbAsync(async ctx =>
+            {
+                (await ctx.Users.SingleAsync(u => u.Email == ApiFactory.AdminEmail)).IsActive = false;
+                await ctx.SaveChangesAsync();
+            });
+        var email = scenario == "unknown-email" ? "yok@test.local" : ApiFactory.AdminEmail;
+        var password = scenario == "wrong-password" ? "yanlis-sifre" : ApiFactory.AdminPassword;
+
+        spy.VerifyCalls = 0;
+        var res = await f.CreateClient().PostJsonAsync("/api/auth/login", new { email, password });
+
+        await AssertInvalidCredentials(res);
+        Assert.Equal(1, spy.VerifyCalls);
     }
 }

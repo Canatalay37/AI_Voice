@@ -13,7 +13,8 @@ using RestaurantAgent.Infrastructure.Persistence;
 namespace RestaurantAgent.IntegrationTests;
 
 public sealed class ApiFactory(MsSqlFixture db, string environment = "Development",
-    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
+    IReadOnlyDictionary<string, string>? settings = null,
+    Action<IServiceCollection>? services = null) : WebApplicationFactory<Program>
 {
     public string ConnectionString { get; } = db.CreateDatabaseConnectionString();
     public FakeClock Clock { get; } = new();
@@ -48,12 +49,14 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
         builder.UseSetting("Auth:AdminPassword", AdminPassword);
         builder.UseSetting("Auth:LoginPermitPerMinute", "1000"); // tests log in often; one test lowers it
         foreach (var (key, value) in settings ?? new Dictionary<string, string>()) builder.UseSetting(key, value);
+        var configureServices = services;
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
             services.RemoveAll<IAiChatClient>();
             services.AddSingleton<IAiChatClient>(Ai);
+            configureServices?.Invoke(services);
         });
     }
 

@@ -11,13 +11,17 @@ public sealed class AuthService(IAppDbContext db, IPasswordService passwords, IT
 
     public static string NormalizeEmail(string email) => (email ?? "").Trim().ToLowerInvariant();
 
-    /// <summary>Every failure gives the same answer, so nobody can learn which e-mails exist.</summary>
+    /// <summary>
+    /// Every failure gives the same answer and does the same work: one password check always runs (against a dummy
+    /// hash when the e-mail is unknown), so neither the message nor the response time reveals which e-mails exist.
+    /// </summary>
     public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken ct)
     {
         var normalized = NormalizeEmail(email);
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
-        if (user is null || !user.IsActive || !passwords.Verify(user.PasswordHash, password ?? "")
-            || !await TenantIsActiveAsync(user, ct))
+
+        var passwordOk = passwords.Verify(user?.PasswordHash ?? DummyHash(), password ?? "");
+        if (!passwordOk || user is null || !user.IsActive || !await TenantIsActiveAsync(user, ct))
             throw InvalidCredentials();
 
         user.LastLoginAt = clock.UtcNow;
@@ -38,12 +42,18 @@ public sealed class AuthService(IAppDbContext db, IPasswordService passwords, IT
     public async Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct)
     {
         var user = await FindAsync(userId, ct);
+        // 400, not 401: a client treats 401 as "session expired" and would log the user out over a typo.
         if (!passwords.Verify(user.PasswordHash, currentPassword ?? ""))
-            throw InvalidCredentials();
+            throw new AppException(ErrorCodes.InvalidCurrentPassword, "Mevcut şifre hatalı.");
         EnsureStrongEnough(newPassword);
         user.PasswordHash = passwords.Hash(newPassword);
         await db.SaveChangesAsync(ct);
     }
+
+    private static string? _dummyHash;
+
+    /// <summary>A real hash of a throwaway password, so checking it costs the same as checking a real one.</summary>
+    private string DummyHash() => _dummyHash ??= passwords.Hash(Guid.NewGuid().ToString());
 
     public static void EnsureStrongEnough(string? password)
     {

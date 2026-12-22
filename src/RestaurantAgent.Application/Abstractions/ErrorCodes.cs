@@ -26,4 +26,5 @@ public static class ErrorCodes
     public const string Forbidden = "FORBIDDEN";
     public const string Conflict = "CONFLICT";
     public const string TooManyRequests = "TOO_MANY_REQUESTS";
+    public const string InvalidCurrentPassword = "INVALID_CURRENT_PASSWORD";
 }
