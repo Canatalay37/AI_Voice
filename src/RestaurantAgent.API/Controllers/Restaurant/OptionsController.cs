@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
+using RestaurantAgent.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAgent.Application.Menu;
 
-namespace RestaurantAgent.API.Controllers.Admin;
+namespace RestaurantAgent.API.Controllers.Restaurant;
 
 [ApiController]
-[Route("api/admin")]
+[Authorize(Roles = nameof(UserRole.RestaurantOwner))]
+[Route("api/restaurant")]
 public sealed class OptionsController(MenuAdminService service) : ControllerBase
 {
     [HttpPut("option-groups/{id:guid}")]

@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RestaurantAgent.Application.Abstractions;
+using RestaurantAgent.Application.Auth;
 using RestaurantAgent.Application.Conversation;
+using RestaurantAgent.Domain.Entities;
+using RestaurantAgent.Domain.Enums;
 using RestaurantAgent.Infrastructure.Persistence;
 
 namespace RestaurantAgent.IntegrationTests;
@@ -51,10 +54,28 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
         });
     }
 
+    /// <summary>
+    /// A client logged in as the owner of <paramref name="tenantId"/> (owner account created on first use).
+    /// </summary>
     public HttpClient ClientFor(Guid tenantId)
     {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var email = $"owner+{tenantId:N}@test.local";
+        var owner = db.Users.FirstOrDefault(u => u.Email == email);
+        if (owner is null)
+        {
+            owner = new User
+            {
+                Email = email, Role = UserRole.RestaurantOwner, TenantId = tenantId,
+                PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordService>().Hash("OwnerPass123!"),
+            };
+            db.Users.Add(owner);
+            db.SaveChanges();
+        }
         var client = CreateClient();
-        client.DefaultRequestHeaders.Add("X-Tenant-Id", tenantId.ToString());
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", scope.ServiceProvider.GetRequiredService<ITokenService>().Issue(owner).Token);
         return client;
     }
 

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RestaurantAgent.API;
 using RestaurantAgent.API.Middleware;
-using RestaurantAgent.API.Swagger;
 using RestaurantAgent.Application;
 using RestaurantAgent.Application.Abstractions;
 using RestaurantAgent.Infrastructure;
@@ -34,7 +33,7 @@ builder.Services.AddControllers(o => o.Conventions.Add(new DevelopmentOnlyConven
     });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(o => o.OperationFilter<TenantHeaderOperationFilter>());
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -65,8 +64,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
+app.UseMiddleware<CurrentUserMiddleware>();
 app.UseAuthorization();
-app.UseMiddleware<TenantHeaderMiddleware>();
 app.MapControllers();
 
 app.Run();

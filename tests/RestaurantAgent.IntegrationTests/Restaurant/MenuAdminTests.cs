@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RestaurantAgent.Application.Menu;
 using RestaurantAgent.Domain.Entities;
 
-namespace RestaurantAgent.IntegrationTests.Admin;
+namespace RestaurantAgent.IntegrationTests.Restaurant;
 
 [Collection("db")]
 public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
@@ -31,30 +31,15 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
         new(categoryId, name, null, 25m, true, 2);
 
     [Fact]
-    public async Task Missing_tenant_header_returns_400_with_code()
-    {
-        var res = await _f.CreateClient().GetAsync("/api/admin/categories");
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-        Assert.Equal("TENANT_REQUIRED", await res.ProblemCodeAsync());
-    }
-
-    [Fact]
-    public async Task Unknown_tenant_returns_404()
-    {
-        var res = await _f.ClientFor(Guid.NewGuid()).GetAsync("/api/admin/categories");
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
-    }
-
-    [Fact]
     public async Task Create_then_list_product_in_same_tenant()
     {
         var client = _f.ClientFor(_a.Id);
-        var created = await client.PostJsonAsync("/api/admin/products", NewProduct(_catA.Id));
+        var created = await client.PostJsonAsync("/api/restaurant/products", NewProduct(_catA.Id));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var dto = await created.ReadAsync<ProductDto>();
         Assert.Equal("Ayran", dto.Name);
 
-        var list = await (await client.GetAsync("/api/admin/products")).ReadAsync<List<ProductDto>>();
+        var list = await (await client.GetAsync("/api/restaurant/products")).ReadAsync<List<ProductDto>>();
         Assert.Contains(list, p => p.Id == dto.Id);
         Assert.DoesNotContain(list, p => p.BasePrice == 45m); // B's Kola
     }
@@ -63,7 +48,7 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     public async Task Tenant_B_cannot_get_update_or_delete_A_product()
     {
         var clientB = _f.ClientFor(_b.Id);
-        var url = $"/api/admin/products/{_colaA.Id}";
+        var url = $"/api/restaurant/products/{_colaA.Id}";
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.PutJsonAsync(url, NewProduct(_catB.Id, "Hack"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.DeleteAsync(url)).StatusCode);
@@ -76,7 +61,7 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     [Fact]
     public async Task Product_with_category_of_other_tenant_rejected()
     {
-        var res = await _f.ClientFor(_a.Id).PostJsonAsync("/api/admin/products", NewProduct(_catB.Id));
+        var res = await _f.ClientFor(_a.Id).PostJsonAsync("/api/restaurant/products", NewProduct(_catB.Id));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
         Assert.Equal("VALIDATION", await res.ProblemCodeAsync());
     }
@@ -85,9 +70,9 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     public async Task Delete_product_is_soft()
     {
         var client = _f.ClientFor(_a.Id);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/admin/products/{_colaA.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/restaurant/products/{_colaA.Id}")).StatusCode);
 
-        var list = await (await client.GetAsync("/api/admin/products")).ReadAsync<List<ProductDto>>();
+        var list = await (await client.GetAsync("/api/restaurant/products")).ReadAsync<List<ProductDto>>();
         Assert.DoesNotContain(list, p => p.Id == _colaA.Id);
 
         var cola = await _f.WithDbAsync(ctx => ctx.Products.IgnoreQueryFilters().SingleAsync(p => p.Id == _colaA.Id));
@@ -98,7 +83,7 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     public async Task Required_group_with_min_zero_rejected()
     {
         var res = await _f.ClientFor(_a.Id).PostJsonAsync(
-            $"/api/admin/products/{_colaA.Id}/option-groups", new OptionGroupRequest("Boy", true, 0, 1, 1));
+            $"/api/restaurant/products/{_colaA.Id}/option-groups", new OptionGroupRequest("Boy", true, 0, 1, 1));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
         Assert.Equal("VALIDATION", await res.ProblemCodeAsync());
     }
@@ -108,15 +93,15 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     {
         var client = _f.ClientFor(_a.Id);
         var groupRes = await client.PostJsonAsync(
-            $"/api/admin/products/{_colaA.Id}/option-groups", new OptionGroupRequest("Boy", true, 1, 1, 1));
+            $"/api/restaurant/products/{_colaA.Id}/option-groups", new OptionGroupRequest("Boy", true, 1, 1, 1));
         Assert.Equal(HttpStatusCode.Created, groupRes.StatusCode);
         var group = await groupRes.ReadAsync<OptionGroupDto>();
 
         var optRes = await client.PostJsonAsync(
-            $"/api/admin/option-groups/{group.Id}/options", new OptionRequest("Büyük", 10m, true, 1));
+            $"/api/restaurant/option-groups/{group.Id}/options", new OptionRequest("Büyük", 10m, true, 1));
         Assert.Equal(HttpStatusCode.Created, optRes.StatusCode);
 
-        var product = await (await client.GetAsync($"/api/admin/products/{_colaA.Id}")).ReadAsync<ProductDto>();
+        var product = await (await client.GetAsync($"/api/restaurant/products/{_colaA.Id}")).ReadAsync<ProductDto>();
         Assert.Equal("Büyük", Assert.Single(Assert.Single(product.OptionGroups).Options).Name);
     }
 
@@ -124,7 +109,7 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
     public async Task Update_opening_hours_replaces_all_rows()
     {
         var client = _f.ClientFor(_a.Id);
-        var current = await (await client.GetAsync("/api/admin/restaurant")).ReadAsync<RestaurantAdminDto>();
+        var current = await (await client.GetAsync("/api/restaurant/restaurant")).ReadAsync<RestaurantAdminDto>();
 
         RestaurantUpdateRequest With(params OpeningHourDto[] hours) => new(
             current.Name, current.Phone, current.Address, current.TimeZone, current.AcceptsDelivery,
@@ -134,14 +119,14 @@ public sealed class MenuAdminTests(MsSqlFixture db) : IAsyncLifetime
             new(DayOfWeek.Monday, new(9, 0), new(10, 0)),
             new(DayOfWeek.Tuesday, new(9, 0), new(10, 0)),
             new(DayOfWeek.Wednesday, new(9, 0), new(10, 0)));
-        Assert.Equal(HttpStatusCode.OK, (await client.PutJsonAsync("/api/admin/restaurant", three)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutJsonAsync("/api/restaurant/restaurant", three)).StatusCode);
 
         var two = With(
             new(DayOfWeek.Monday, new(11, 0), new(15, 0)),
             new(DayOfWeek.Monday, new(18, 0), new(23, 0)));
-        Assert.Equal(HttpStatusCode.OK, (await client.PutJsonAsync("/api/admin/restaurant", two)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutJsonAsync("/api/restaurant/restaurant", two)).StatusCode);
 
-        var after = await (await client.GetAsync("/api/admin/restaurant")).ReadAsync<RestaurantAdminDto>();
+        var after = await (await client.GetAsync("/api/restaurant/restaurant")).ReadAsync<RestaurantAdminDto>();
         Assert.Equal(2, after.OpeningHours.Count);
         Assert.All(after.OpeningHours, h => Assert.Equal(DayOfWeek.Monday, h.Day));
 

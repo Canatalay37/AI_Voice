@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
+using RestaurantAgent.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAgent.Application.Menu;
 using RestaurantAgent.Application.Restaurant;
 
-namespace RestaurantAgent.API.Controllers.Admin;
+namespace RestaurantAgent.API.Controllers.Restaurant;
 
 [ApiController]
-[Route("api/admin/restaurant")]
+[Authorize(Roles = nameof(UserRole.RestaurantOwner))]
+[Route("api/restaurant/restaurant")]
 public sealed class RestaurantController(RestaurantInfoService service) : ControllerBase
 {
     [HttpGet]

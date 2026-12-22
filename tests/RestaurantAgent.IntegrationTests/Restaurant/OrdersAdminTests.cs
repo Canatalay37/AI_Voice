@@ -3,7 +3,7 @@ using RestaurantAgent.Application.Orders;
 using RestaurantAgent.Domain.Entities;
 using RestaurantAgent.Domain.Enums;
 
-namespace RestaurantAgent.IntegrationTests.Admin;
+namespace RestaurantAgent.IntegrationTests.Restaurant;
 
 [Collection("db")]
 public sealed class OrdersAdminTests(MsSqlFixture db) : IAsyncLifetime
@@ -27,7 +27,7 @@ public sealed class OrdersAdminTests(MsSqlFixture db) : IAsyncLifetime
     }
 
     private Task<HttpResponseMessage> SetStatus(Tenant t, Guid id, OrderStatus status) =>
-        _f.ClientFor(t.Id).PutJsonAsync($"/api/admin/orders/{id}/status", new ChangeOrderStatusRequest(status));
+        _f.ClientFor(t.Id).PutJsonAsync($"/api/restaurant/orders/{id}/status", new ChangeOrderStatusRequest(status));
 
     [Fact]
     public async Task List_shows_only_own_tenant_orders()
@@ -35,11 +35,11 @@ public sealed class OrdersAdminTests(MsSqlFixture db) : IAsyncLifetime
         var a = await PlaceOrderAsync(_s.Napoli);
         var b = await PlaceOrderAsync(_s.Burger);
 
-        var list = await (await _f.ClientFor(_s.Napoli.Id).GetAsync("/api/admin/orders")).ReadAsync<List<OrderDto>>();
+        var list = await (await _f.ClientFor(_s.Napoli.Id).GetAsync("/api/restaurant/orders")).ReadAsync<List<OrderDto>>();
         Assert.Equal([a], list.Select(o => o.Id));
         Assert.Equal("Karışık", Assert.Single(list[0].Items).ProductName);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await _f.ClientFor(_s.Napoli.Id).GetAsync($"/api/admin/orders/{b}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _f.ClientFor(_s.Napoli.Id).GetAsync($"/api/restaurant/orders/{b}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SetStatus(_s.Napoli, b, OrderStatus.Preparing)).StatusCode);
     }
 
@@ -48,9 +48,9 @@ public sealed class OrdersAdminTests(MsSqlFixture db) : IAsyncLifetime
     {
         await PlaceOrderAsync(_s.Napoli);
         var client = _f.ClientFor(_s.Napoli.Id);
-        Assert.Single(await (await client.GetAsync("/api/admin/orders?status=Pending&date=2026-12-07")).ReadAsync<List<OrderDto>>());
-        Assert.Empty(await (await client.GetAsync("/api/admin/orders?status=Ready")).ReadAsync<List<OrderDto>>());
-        Assert.Empty(await (await client.GetAsync("/api/admin/orders?date=2026-12-06")).ReadAsync<List<OrderDto>>());
+        Assert.Single(await (await client.GetAsync("/api/restaurant/orders?status=Pending&date=2026-12-07")).ReadAsync<List<OrderDto>>());
+        Assert.Empty(await (await client.GetAsync("/api/restaurant/orders?status=Ready")).ReadAsync<List<OrderDto>>());
+        Assert.Empty(await (await client.GetAsync("/api/restaurant/orders?date=2026-12-06")).ReadAsync<List<OrderDto>>());
     }
 
     [Fact]

@@ -1,11 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAgent.Application.Orders;
 using RestaurantAgent.Domain.Enums;
 
-namespace RestaurantAgent.API.Controllers.Admin;
+namespace RestaurantAgent.API.Controllers.Restaurant;
 
 [ApiController]
-[Route("api/admin/orders")]
+[Authorize(Roles = nameof(UserRole.RestaurantOwner))]
+[Route("api/restaurant/orders")]
 public sealed class OrdersController(OrderService service) : ControllerBase
 {
     /// <param name="status">Optional status filter.</param>
