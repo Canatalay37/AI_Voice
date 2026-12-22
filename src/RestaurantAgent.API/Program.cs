@@ -8,6 +8,9 @@ using RestaurantAgent.Application;
 using RestaurantAgent.Application.Abstractions;
 using RestaurantAgent.Infrastructure;
 using RestaurantAgent.Infrastructure.AI;
+using RestaurantAgent.Infrastructure.Auth;
+using RestaurantAgent.API.Auth;
+using RestaurantAgent.Application.Auth;
 using RestaurantAgent.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +19,7 @@ builder.Services.AddApplication();
 builder.Services.Configure<OrderingOptions>(builder.Configuration.GetSection(OrderingOptions.Section));
 builder.Services.Configure<OpenAiOptions>(builder.Configuration.GetSection(OpenAiOptions.Section));
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuth(builder.Configuration);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -48,6 +52,8 @@ if (app.Environment.IsDevelopment())
         await DevSeeder.SeedAsync(db, CancellationToken.None);
 }
 
+await BootstrapAdminAsync(app);
+
 app.UseHttpsRedirection();
 
 if (app.Environment.IsDevelopment())
@@ -58,9 +64,31 @@ if (app.Environment.IsDevelopment())
         Results.File(Path.Combine(env.WebRootPath, "chat.html"), "text/html; charset=utf-8"));
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseMiddleware<TenantHeaderMiddleware>();
 app.MapControllers();
 
 app.Run();
+
+static async Task BootstrapAdminAsync(WebApplication app)
+{
+    using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        await AdminBootstrapper.EnsureAdminAsync(
+            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            scope.ServiceProvider.GetRequiredService<IPasswordService>(),
+            app.Configuration["Auth:AdminEmail"], app.Configuration["Auth:AdminPassword"],
+            logger, CancellationToken.None);
+    }
+    catch (Exception ex) when (ex is System.Data.Common.DbException
+                               || ex.InnerException is System.Data.Common.DbException)
+    {
+        // Outside Development the schema is not migrated at startup; the Admin is created once it exists.
+        logger.LogWarning(ex, "Admin hesabı kontrol edilemedi (veritabanı hazır değil).");
+    }
+}
 
 public partial class Program;

@@ -15,11 +15,33 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
     public FakeClock Clock { get; } = new();
     public FakeAiChatClient Ai { get; } = new();
 
+    public const string TestSigningKey = "integration-test-signing-key-0123456789";
+    public const string AdminEmail = "admin@test.local";
+    public const string AdminPassword = "AdminPass123!";
+
+    public record LoginResponse(string Token, DateTimeOffset ExpiresAt, string Role, Guid? TenantId);
+
+    /// <summary>Logs in through the real endpoint and returns a client carrying the token.</summary>
+    public async Task<HttpClient> LoginAsync(string email, string password)
+    {
+        var client = CreateClient();
+        var res = await client.PostJsonAsync("/api/auth/login", new { email, password });
+        res.EnsureSuccessStatusCode();
+        var body = await res.ReadAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", body.Token);
+        return client;
+    }
+
+    public Task<HttpClient> AdminClientAsync() => LoginAsync(AdminEmail, AdminPassword);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Seed:Enabled", "false");
+        builder.UseSetting("Jwt:SigningKey", TestSigningKey);
+        builder.UseSetting("Auth:AdminEmail", AdminEmail);
+        builder.UseSetting("Auth:AdminPassword", AdminPassword);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IClock>();

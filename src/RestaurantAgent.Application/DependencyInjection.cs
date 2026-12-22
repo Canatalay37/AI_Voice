@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using RestaurantAgent.Application.Auth;
 using RestaurantAgent.Application.Cart;
 using RestaurantAgent.Application.Conversation;
 using RestaurantAgent.Application.Menu;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<OrderService>();
         services.AddScoped<IToolExecutor, ToolExecutor>();
         services.AddScoped<ConversationService>();
+        services.AddScoped<AuthService>();
         return services;
     }
 }
