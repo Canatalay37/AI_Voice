@@ -21,4 +21,8 @@ public static class ErrorCodes
     public const string ConcurrentMessage = "CONCURRENT_MESSAGE";
     public const string AiNotConfigured = "AI_NOT_CONFIGURED";
     public const string AiUnavailable = "AI_UNAVAILABLE";
+    public const string InvalidCredentials = "INVALID_CREDENTIALS";
+    public const string Unauthorized = "UNAUTHORIZED";
+    public const string Forbidden = "FORBIDDEN";
+    public const string Conflict = "CONFLICT";
 }

@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RestaurantAgent.Application.Abstractions;
+using RestaurantAgent.Application.Auth;
+using RestaurantAgent.Infrastructure.Auth;
 using RestaurantAgent.Application.Conversation;
 using RestaurantAgent.Infrastructure.AI;
 using RestaurantAgent.Infrastructure.Orders;
@@ -23,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<IOrderNumberAllocator, SqlOrderNumberAllocator>();
         services.AddSingleton<IAiChatClient, OpenAiChatClient>();
+        services.AddSingleton<IPasswordService, PasswordService>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
         return services;
     }
 }
