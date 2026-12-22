@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RestaurantAgent.API.Auth;
 using RestaurantAgent.Application.Auth;
 
 namespace RestaurantAgent.API.Controllers;
@@ -10,6 +12,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthSetup.LoginRateLimitPolicy)]
     public Task<LoginResult> Login(LoginRequest request, CancellationToken ct) =>
         auth.LoginAsync(request.Email, request.Password, ct);
 

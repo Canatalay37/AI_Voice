@@ -20,7 +20,7 @@ public sealed class Seeded
     {
         return await factory.WithDbAsync(async ctx =>
         {
-            await DevSeeder.SeedAsync(ctx, CancellationToken.None);
+            await DevSeeder.SeedAsync(ctx, new RestaurantAgent.Infrastructure.Auth.PasswordService(), "Owner123!", CancellationToken.None);
             var tenants = await ctx.Tenants.ToListAsync();
             return new Seeded
             {

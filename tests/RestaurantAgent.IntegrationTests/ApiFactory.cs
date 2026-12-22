@@ -12,7 +12,8 @@ using RestaurantAgent.Infrastructure.Persistence;
 
 namespace RestaurantAgent.IntegrationTests;
 
-public sealed class ApiFactory(MsSqlFixture db, string environment = "Development") : WebApplicationFactory<Program>
+public sealed class ApiFactory(MsSqlFixture db, string environment = "Development",
+    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     public string ConnectionString { get; } = db.CreateDatabaseConnectionString();
     public FakeClock Clock { get; } = new();
@@ -45,6 +46,8 @@ public sealed class ApiFactory(MsSqlFixture db, string environment = "Developmen
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
         builder.UseSetting("Auth:AdminEmail", AdminEmail);
         builder.UseSetting("Auth:AdminPassword", AdminPassword);
+        builder.UseSetting("Auth:LoginPermitPerMinute", "1000"); // tests log in often; one test lowers it
+        foreach (var (key, value) in settings ?? new Dictionary<string, string>()) builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IClock>();

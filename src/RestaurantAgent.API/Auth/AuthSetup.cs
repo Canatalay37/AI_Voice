@@ -1,4 +1,6 @@
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -11,6 +13,47 @@ namespace RestaurantAgent.API.Auth;
 
 public static class AuthSetup
 {
+    public const string LoginRateLimitPolicy = "login";
+
+    /// <summary>
+    /// Limits login attempts per client IP (Auth:LoginPermitPerMinute, default 10) against password guessing.
+    /// </summary>
+    public static IServiceCollection AddLoginRateLimit(this IServiceCollection services)
+    {
+        services.AddRateLimiter(o =>
+        {
+            o.AddPolicy(LoginRateLimitPolicy, http =>
+            {
+                var permit = http.RequestServices.GetRequiredService<IConfiguration>()
+                    .GetValue("Auth:LoginPermitPerMinute", 10);
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+            });
+            o.OnRejected = (ctx, _) => new ValueTask(ProblemWriter.WriteAsync(ctx.HttpContext,
+                StatusCodes.Status429TooManyRequests, "Çok fazla deneme. Lütfen biraz sonra tekrar deneyin.",
+                ErrorCodes.TooManyRequests));
+        });
+        return services;
+    }
+
+    /// <summary>Swagger UI gets an "Authorize" button that sends "Authorization: Bearer &lt;token&gt;".</summary>
+    public static IServiceCollection AddSwaggerWithBearer(this IServiceCollection services) =>
+        services.AddSwaggerGen(o =>
+        {
+            o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "POST /api/auth/login ile aldığınız token'ı yapıştırın.",
+            });
+            o.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+            });
+        });
+
     /// <summary>JWT Bearer validation with the same key/issuer/audience the tokens are signed with.</summary>
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration configuration)
     {

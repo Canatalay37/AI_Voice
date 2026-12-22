@@ -1,6 +1,9 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using RestaurantAgent.Infrastructure.Auth;
 using RestaurantAgent.Infrastructure.Persistence;
+using System.Text.Json;
+using RestaurantAgent.Domain.Enums;
 
 namespace RestaurantAgent.IntegrationTests.Dev;
 
@@ -13,7 +16,7 @@ public sealed class SeedTests(MsSqlFixture db)
     public async Task Seeder_creates_two_tenants_with_menus()
     {
         await using var ctx = TestData.CreateDbContext(db.CreateDatabaseConnectionString(), null);
-        await DevSeeder.SeedAsync(ctx, CancellationToken.None);
+        await DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None);
 
         var tenants = await ctx.Tenants.ToListAsync();
         Assert.Equal(2, tenants.Count);
@@ -31,8 +34,8 @@ public sealed class SeedTests(MsSqlFixture db)
     public async Task Seeder_is_idempotent()
     {
         await using var ctx = TestData.CreateDbContext(db.CreateDatabaseConnectionString(), null);
-        await DevSeeder.SeedAsync(ctx, CancellationToken.None);
-        await DevSeeder.SeedAsync(ctx, CancellationToken.None);
+        await DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None);
+        await DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None);
         Assert.Equal(2, await ctx.Tenants.CountAsync());
     }
 
@@ -40,7 +43,7 @@ public sealed class SeedTests(MsSqlFixture db)
     public async Task Dev_tenants_endpoint_lists_both()
     {
         await using var f = new ApiFactory(db);
-        await f.WithDbAsync(ctx => DevSeeder.SeedAsync(ctx, CancellationToken.None));
+        await f.WithDbAsync(ctx => DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None));
 
         var res = await f.CreateClient().GetAsync("/api/dev/tenants");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
@@ -54,5 +57,35 @@ public sealed class SeedTests(MsSqlFixture db)
         await using var f = new ApiFactory(db, "Production");
         var res = await f.CreateClient().GetAsync("/api/dev/tenants");
         Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Seeder_creates_owner_accounts()
+    {
+        await using var f = new ApiFactory(db);
+        await f.WithDbAsync(ctx => DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None));
+
+        var owners = await f.WithDbAsync(ctx => ctx.Users.Where(u => u.Role == UserRole.RestaurantOwner).ToListAsync());
+        Assert.Equal(["owner@burger-duragi.test", "owner@napoli-pizza.test"], owners.Select(o => o.Email).Order());
+
+        var client = await f.LoginAsync("owner@napoli-pizza.test", "Owner123!");
+        var me = await (await client.GetAsync("/api/auth/me")).ReadAsync<JsonElement>();
+        Assert.Equal("Napoli Pizza", me.GetProperty("tenantName").GetString());
+    }
+
+    [Fact]
+    public async Task Seeder_adds_missing_owner_accounts_to_existing_seed()
+    {
+        // A database seeded before owner accounts existed: restaurants present, no users.
+        await using var ctx = TestData.CreateDbContext(db.CreateDatabaseConnectionString(), null);
+        await DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None);
+        ctx.Users.RemoveRange(ctx.Users);
+        await ctx.SaveChangesAsync();
+
+        await DevSeeder.SeedAsync(ctx, new PasswordService(), "Owner123!", CancellationToken.None);
+
+        Assert.Equal(2, await ctx.Tenants.CountAsync());
+        Assert.Equal(["owner@burger-duragi.test", "owner@napoli-pizza.test"],
+            (await ctx.Users.Select(u => u.Email).ToListAsync()).Order());
     }
 }

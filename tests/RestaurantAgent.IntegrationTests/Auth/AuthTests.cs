@@ -147,4 +147,18 @@ public sealed class AuthTests(MsSqlFixture db) : IAsyncLifetime
         var admin = await _f.WithDbAsync(ctx => ctx.Users.SingleAsync(u => u.Email == ApiFactory.AdminEmail));
         Assert.DoesNotContain(ApiFactory.AdminPassword, admin.PasswordHash);
     }
+
+    [Fact]
+    public async Task Login_is_rate_limited()
+    {
+        await using var limited = new ApiFactory(db, settings: new Dictionary<string, string> { ["Auth:LoginPermitPerMinute"] = "3" });
+        var client = limited.CreateClient();
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                (await client.PostJsonAsync("/api/auth/login", new { email = "x@test.local", password = "yanlis-sifre" })).StatusCode);
+
+        var blocked = await client.PostJsonAsync("/api/auth/login", new { email = "x@test.local", password = "yanlis-sifre" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.Equal("TOO_MANY_REQUESTS", await blocked.ProblemCodeAsync());
+    }
 }

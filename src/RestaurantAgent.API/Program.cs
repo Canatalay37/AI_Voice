@@ -33,7 +33,8 @@ builder.Services.AddControllers(o => o.Conventions.Add(new DevelopmentOnlyConven
     });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddLoginRateLimit();
 
 var app = builder.Build();
 
@@ -48,7 +49,8 @@ if (app.Environment.IsDevelopment())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
     if (!string.Equals(app.Configuration["Seed:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
-        await DevSeeder.SeedAsync(db, CancellationToken.None);
+        await DevSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordService>(),
+            app.Configuration["Seed:OwnerPassword"] ?? "Owner123!", CancellationToken.None);
 }
 
 await BootstrapAdminAsync(app);
@@ -66,6 +68,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseMiddleware<CurrentUserMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

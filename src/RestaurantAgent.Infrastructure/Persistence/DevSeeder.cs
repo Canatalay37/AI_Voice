@@ -1,18 +1,46 @@
 using Microsoft.EntityFrameworkCore;
+using RestaurantAgent.Application.Auth;
 using RestaurantAgent.Domain.Entities;
+using RestaurantAgent.Domain.Enums;
 
 namespace RestaurantAgent.Infrastructure.Persistence;
 
-/// <summary>Development-only sample data: two restaurants. Does nothing if any tenant exists.</summary>
+/// <summary>
+/// Development-only sample data: two restaurants, each with an owner account. On an empty database it creates
+/// everything; on an existing one it only adds missing owner accounts for the sample restaurants (databases seeded
+/// before login existed).
+/// </summary>
 public static class DevSeeder
 {
-    public static async Task SeedAsync(AppDbContext db, CancellationToken ct)
-    {
-        if (await db.Tenants.AnyAsync(ct)) return;
+    private static readonly string[] SampleSlugs = ["napoli-pizza", "burger-duragi"];
 
-        db.Tenants.Add(Napoli(db));
-        db.Tenants.Add(Burger(db));
+    /// <param name="ownerPassword">Password for the sample owner accounts (owner@&lt;slug&gt;.test); local development only.</param>
+    public static async Task SeedAsync(AppDbContext db, IPasswordService passwords, string ownerPassword, CancellationToken ct)
+    {
+        var tenants = await db.Tenants.AnyAsync(ct)
+            ? await db.Tenants.Where(t => SampleSlugs.Contains(t.Slug)).ToListAsync(ct)
+            : AddSampleRestaurants(db);
+
+        foreach (var tenant in tenants)
+        {
+            var email = $"owner@{tenant.Slug}.test";
+            if (await db.Users.AnyAsync(u => u.Email == email, ct)) continue;
+            db.Users.Add(new User
+            {
+                Email = email,
+                PasswordHash = passwords.Hash(ownerPassword),
+                Role = UserRole.RestaurantOwner,
+                TenantId = tenant.Id,
+            });
+        }
         await db.SaveChangesAsync(ct);
+    }
+
+    private static List<Tenant> AddSampleRestaurants(AppDbContext db)
+    {
+        var tenants = new List<Tenant> { Napoli(db), Burger(db) };
+        db.Tenants.AddRange(tenants);
+        return tenants;
     }
 
     private static Tenant Napoli(AppDbContext db)

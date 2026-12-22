@@ -15,19 +15,38 @@ ASP.NET Core backend (menü, sepet, sipariş) ve üzerinde OpenAI function calli
 
 ## Çalıştırma
 
+İlk kurulumda (bir kez) gizli ayarları verin; bunlar repoya girmez, yalnızca bu bilgisayarda saklanır:
+
 ```powershell
 docker compose up -d
+dotnet user-secrets set "Jwt:SigningKey" "<en az 32 karakterlik rastgele metin>" --project src/RestaurantAgent.API
+dotnet user-secrets set "Auth:AdminEmail" "<admin e-postanız>" --project src/RestaurantAgent.API
+dotnet user-secrets set "Auth:AdminPassword" "<en az 8 karakterlik şifre>" --project src/RestaurantAgent.API
 dotnet user-secrets set "OpenAI:ApiKey" "<anahtar>" --project src/RestaurantAgent.API
 dotnet run --project src/RestaurantAgent.API --launch-profile https
 ```
 
-Development ortamında başlangıçta migration'lar ve seed verisi (Napoli Pizza, Burger Durağı) otomatik uygulanır.
+`Jwt:SigningKey` yoksa uygulama açılmaz (hata mesajı bunu söyler). İlk açılışta hiç Admin yoksa `Auth:AdminEmail`
+ve `Auth:AdminPassword` ile Admin hesabı oluşturulur. Development ortamında migration'lar ve seed verisi
+(Napoli Pizza, Burger Durağı) otomatik uygulanır.
 
 - `https://localhost:<port>/chat` — test chat ekranı (restoran seç, yaz; sağda sepet ve araç çağrıları)
-- `https://localhost:<port>/swagger` — yönetim API'si; `/api/admin/*` istekleri `X-Tenant-Id` başlığı ister
-  (restoran id'leri `GET /api/dev/tenants` ile alınır)
+- `https://localhost:<port>/swagger` — API. Önce `POST /api/auth/login` ile giriş yapın, dönen `token`'ı sağ üstteki
+  **Authorize** düğmesine yapıştırın.
 
 Chat endpoint'leri, `/chat`, `/api/dev/*` ve seed **yalnızca Development** ortamında açıktır.
+
+### Giriş ve roller
+
+| Rol | Ne yapar | Adresler |
+|---|---|---|
+| **Admin** | Restoranları listeler, yeni restoran + sahip hesabı oluşturur, restoranı aktif/pasif yapar | `/api/admin/tenants` |
+| **RestaurantOwner** | Yalnızca kendi restoranının bilgisini, menüsünü ve siparişlerini yönetir (restoran token'dan okunur) | `/api/restaurant/...` |
+| Herkes | Giriş, kendi bilgisi, şifre değiştirme | `/api/auth/login`, `/api/auth/me`, `/api/auth/change-password` |
+
+Development seed'inin deneme hesapları (yalnızca yerel): `owner@napoli-pizza.test` ve `owner@burger-duragi.test`,
+şifre `Seed:OwnerPassword` (varsayılan `Owner123!`). Token 8 saat geçerlidir. Restoran veya kullanıcı pasif yapılınca
+eldeki token hemen geçersiz olur. Giriş denemeleri IP başına dakikada `Auth:LoginPermitPerMinute` (varsayılan 10) ile sınırlıdır.
 
 ## Ayarlar (`appsettings.Development.json`)
 
@@ -39,6 +58,11 @@ Chat endpoint'leri, `/chat`, `/api/dev/*` ve seed **yalnızca Development** orta
 | `OpenAI:ApiKey` | Repoya girmez; `dotnet user-secrets` ile verilir. Boşsa uygulama açılır, ilk AI çağrısı 503 `AI_NOT_CONFIGURED` döner |
 | `Ordering:IgnoreOpeningHours` | `true` ise restoran her zaman açık sayılır (gece test ederken kullanışlı). Varsayılan `false` |
 | `Seed:Enabled` | `false` ise başlangıçta seed çalışmaz |
+| `Seed:OwnerPassword` | Deneme restoran sahibi hesaplarının şifresi (yalnızca Development) |
+| `Jwt:SigningKey` | Token imza anahtarı, en az 32 bayt. Repoya girmez; `dotnet user-secrets` ile verilir |
+| `Jwt:Issuer`, `Jwt:Audience` | Token'ın kimden/kime olduğu (varsayılan `restaurant-agent`) |
+| `Auth:AdminEmail`, `Auth:AdminPassword` | İlk Admin hesabı (yalnızca hiç Admin yokken kullanılır). Repoya girmez |
+| `Auth:LoginPermitPerMinute` | IP başına dakikadaki giriş denemesi sınırı (varsayılan 10) |
 
 ## Testler
 
@@ -54,6 +78,6 @@ Entegrasyon testleri Testcontainers ile kendi MSSQL konteynerini açar; Docker �
 src/RestaurantAgent.Domain          entity'ler, enum'lar, saf kurallar (çalışma saatleri, sipariş durumları)
 src/RestaurantAgent.Application     servisler: menü, sepet, sipariş, AI araçları (ToolExecutor), konuşma motoru
 src/RestaurantAgent.Infrastructure  EF Core + SQL Server, tenant filtresi, OpenAI istemcisi, seed
-src/RestaurantAgent.API             controller'lar, X-Tenant-Id middleware, ProblemDetails, /chat sayfası
+src/RestaurantAgent.API             controller'lar, JWT doğrulama, CurrentUser middleware, ProblemDetails, /chat sayfası
 tests/                              birim ve entegrasyon testleri
 ```
