@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthContext";
 import { apiFetch } from "../api/client";
 import type { Role } from "../auth/session";
-
-interface MeDto { email: string; tenantName: string | null }
+import type { MeDto } from "../api/types";
 
 const menus: Record<Role, { to: string; label: string }[]> = {
   RestaurantOwner: [
