@@ -149,10 +149,12 @@ public sealed class OrderService(
     // ---- Admin ----
 
     /// <param name="date">A calendar day in the restaurant's time zone.</param>
-    public async Task<IReadOnlyList<OrderDto>> ListAsync(OrderStatus? status, DateOnly? date, CancellationToken ct)
+    /// <param name="activeOnly">Only unfinished orders (not Completed or Cancelled), of any day.</param>
+    public async Task<IReadOnlyList<OrderDto>> ListAsync(OrderStatus? status, DateOnly? date, bool activeOnly, CancellationToken ct)
     {
         var query = OrdersWithItems();
         if (status is { } s) query = query.Where(o => o.Status == s);
+        if (activeOnly) query = query.Where(o => o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled);
         if (date is { } d)
         {
             var restaurant = await carts.LoadTenantAsync(ct);

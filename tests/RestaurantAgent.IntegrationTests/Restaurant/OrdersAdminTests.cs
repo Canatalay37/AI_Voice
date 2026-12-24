@@ -78,4 +78,16 @@ public sealed class OrdersAdminTests(MsSqlFixture db) : IAsyncLifetime
         var id = await PlaceOrderAsync(_s.Burger);
         Assert.Equal(HttpStatusCode.Conflict, (await SetStatus(_s.Burger, id, OrderStatus.OutForDelivery)).StatusCode);
     }
+
+    [Fact]
+    public async Task Active_filter_returns_only_unfinished_orders()
+    {
+        // The panel polls this every 10 s; it must not download the whole order history.
+        var open = await PlaceOrderAsync(_s.Napoli);
+        var done = await PlaceOrderAsync(_s.Napoli);
+        Assert.Equal(HttpStatusCode.OK, (await SetStatus(_s.Napoli, done, OrderStatus.Completed)).StatusCode);
+
+        var list = await (await _f.ClientFor(_s.Napoli.Id).GetAsync("/api/restaurant/orders?active=true")).ReadAsync<List<OrderDto>>();
+        Assert.Equal([open], list.Select(o => o.Id));
+    }
 }
