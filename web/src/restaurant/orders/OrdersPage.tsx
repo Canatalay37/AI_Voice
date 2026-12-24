@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Badge, Button, Card, Drawer, Group, Modal, SegmentedControl, Stack, Switch, Text, Title } from "@mantine/core";
+import { useEffect, useState } from "react";
+import { Alert, Badge, Button, Card, Drawer, Group, Modal, SegmentedControl, Stack, Switch, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "../../api/client";
@@ -7,7 +7,7 @@ import type { OrderDto, OrderStatus } from "../../api/types";
 import { money, timeAgo } from "../../lib/format";
 import { isFinished, nextStatuses, statusLabel } from "./orderRules";
 import { useNewOrderAlert } from "./useNewOrderAlert";
-import { loadSoundEnabled, playNewOrderSound, saveSoundEnabled } from "./sound";
+import { isSoundUnlocked, loadSoundEnabled, playNewOrderSound, saveSoundEnabled, unlockSound } from "./sound";
 import { OrderDetail } from "./OrderDetail";
 
 type Filter = "active" | "today" | OrderStatus;
@@ -34,6 +34,16 @@ export function OrdersPage({ refreshMs = 10_000 }: { refreshMs?: number }) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("active");
   const [soundOn, setSoundOn] = useState(loadSoundEnabled);
+  const [soundUnlocked, setSoundUnlocked] = useState(isSoundUnlocked);
+
+  // Sound was left on but the browser has not allowed audio yet (e.g. after a reload): the first click anywhere on
+  // the page unlocks it.
+  useEffect(() => {
+    if (!soundOn || soundUnlocked) return;
+    const onFirstClick = () => void unlockSound().then(() => setSoundUnlocked(isSoundUnlocked()));
+    document.addEventListener("pointerdown", onFirstClick);
+    return () => document.removeEventListener("pointerdown", onFirstClick);
+  }, [soundOn, soundUnlocked]);
   const [selected, setSelected] = useState<OrderDto | null>(null);
   const [cancelling, setCancelling] = useState<OrderDto | null>(null);
 
@@ -72,7 +82,10 @@ export function OrdersPage({ refreshMs = 10_000 }: { refreshMs?: number }) {
   const toggleSound = (on: boolean) => {
     setSoundOn(on);
     saveSoundEnabled(on);
-    if (on) playNewOrderSound(); // the click lets the browser play sound later; also a test beep
+    if (on) void unlockSound().then(() => {
+      setSoundUnlocked(isSoundUnlocked());
+      playNewOrderSound(); // test beep
+    });
   };
 
   const onStatusClick = (order: OrderDto, status: OrderStatus) =>
@@ -84,6 +97,10 @@ export function OrdersPage({ refreshMs = 10_000 }: { refreshMs?: number }) {
         <Title order={2}>Siparişler</Title>
         <Switch label="Sesli uyarı" checked={soundOn} onChange={e => toggleSound(e.currentTarget.checked)} />
       </Group>
+
+      {soundOn && !soundUnlocked && (
+        <Alert color="yellow">Sesli uyarının çalışması için sayfaya bir kez tıklayın (tarayıcı izni).</Alert>
+      )}
 
       <SegmentedControl
         value={filter}
