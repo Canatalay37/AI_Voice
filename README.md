@@ -64,6 +64,35 @@ eldeki token hemen geçersiz olur. Giriş denemeleri IP başına dakikada `Auth:
 | `Auth:AdminEmail`, `Auth:AdminPassword` | İlk Admin hesabı (yalnızca hiç Admin yokken kullanılır). Repoya girmez |
 | `Auth:LoginPermitPerMinute` | IP başına dakikadaki giriş denemesi sınırı (varsayılan 10) |
 
+## Panel (React)
+
+Admin ve restoran sahipleri için web paneli `web/` klasöründedir (Vite + React + TypeScript, Mantine).
+
+İlk kurulumda (bir kez) Node.js LTS gerekir:
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+cd web
+npm install
+```
+
+Çalıştırma: önce API'yi yukarıdaki gibi `--launch-profile https` ile başlatın (`https://localhost:7089`), sonra ikinci
+bir terminalde:
+
+```powershell
+cd web
+npm run dev
+```
+
+Panel `http://localhost:5173` adresinde açılır; `/api` istekleri otomatik olarak API'ye yönlendirilir.
+
+- **Restoran sahibi** (deneme: `owner@napoli-pizza.test` / `Owner123!`): Siparişler (10 saniyede bir yenilenir; yeni
+  sipariş vurgulanır, "Sesli uyarı" açıksa bip sesi çalar), Menü (kategori, ürün, seçenek; "Satışta" anahtarı),
+  Ayarlar (restoran bilgileri, çalışma saatleri, şifre).
+- **Admin** (`Auth:AdminEmail` / `Auth:AdminPassword`): Restoranlar (liste, yeni restoran + sahip hesabı, aktif/pasif).
+
+Panel testleri: `cd web` → `npm test`. Üretim derlemesi: `npm run build` (çıktı `web/dist`).
+
 ## Testler
 
 ```powershell
@@ -78,6 +107,7 @@ Entegrasyon testleri Testcontainers ile kendi MSSQL konteynerini açar; Docker �
 src/RestaurantAgent.Domain          entity'ler, enum'lar, saf kurallar (çalışma saatleri, sipariş durumları)
 src/RestaurantAgent.Application     servisler: menü, sepet, sipariş, AI araçları (ToolExecutor), konuşma motoru
 src/RestaurantAgent.Infrastructure  EF Core + SQL Server, tenant filtresi, OpenAI istemcisi, seed
+web/                                React paneli (Admin + restoran sahibi)
 src/RestaurantAgent.API             controller'lar, JWT doğrulama, CurrentUser middleware, ProblemDetails, /chat sayfası
 tests/                              birim ve entegrasyon testleri
 ```
