@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ActionIcon, Alert, Button, Group, Modal, NavLink, Stack, TextInput, Title } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import type { CategoryDto, CategoryRequest } from "../../api/types";
@@ -28,6 +29,7 @@ export function CategoryList({ categories, selectedId, onSelect }: {
 
   const remove = useMutation({
     mutationFn: (id: string) => apiFetch(`/api/restaurant/categories/${id}`, { method: "DELETE" }),
+    onError: e => notifications.show({ color: "red", title: "Silinemedi", message: errorMessage(e) }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["categories"] }),
   });
 

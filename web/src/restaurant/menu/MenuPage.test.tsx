@@ -110,3 +110,19 @@ test("add category", async () => {
   await userEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
   expect(await screen.findByText("Tatlılar")).toBeInTheDocument();
 });
+
+test("menu that fails to load says so", async () => {
+  server.use(http.get("/api/restaurant/products", () => HttpResponse.json({ title: "x" }, { status: 500 })));
+  renderWithProviders(<MenuPage />, ownerSession);
+  expect(await screen.findByText("Menü yüklenemedi. Sayfayı yenileyip tekrar deneyin.")).toBeInTheDocument();
+  expect(screen.queryByText("Bu kategoride ürün yok.")).not.toBeInTheDocument();
+});
+
+test("failed category delete shows the reason", async () => {
+  server.use(http.delete("/api/restaurant/categories/c1", () => HttpResponse.json(
+    { title: "Kategori bulunamadı.", status: 404, code: "NOT_FOUND" }, { status: 404 })));
+  renderWithProviders(<MenuPage />, ownerSession);
+  await userEvent.click(await screen.findByLabelText("Pizzalar sil"));
+  await userEvent.click(screen.getByRole("button", { name: "Evet, sil" }));
+  expect(await screen.findByText("Kategori bulunamadı.")).toBeInTheDocument();
+});

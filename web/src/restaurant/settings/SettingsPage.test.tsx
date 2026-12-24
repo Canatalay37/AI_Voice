@@ -83,3 +83,9 @@ test("removing a range drops it from the save", async () => {
   await waitFor(() => expect(saved).not.toBeNull());
   expect(saved!.openingHours.filter(h => h.day === "Monday")).toEqual([{ day: "Monday", opensAt: "11:00:00", closesAt: "15:00:00" }]);
 });
+
+test("settings that fail to load say so", async () => {
+  server.use(http.get("/api/restaurant/restaurant", () => HttpResponse.json({ title: "x" }, { status: 500 })));
+  renderWithProviders(<SettingsPage />, ownerSession);
+  expect(await screen.findByText("Restoran bilgileri yüklenemedi. Sayfayı yenileyip tekrar deneyin.")).toBeInTheDocument();
+});

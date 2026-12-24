@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActionIcon, Button, Divider, Grid, Group, Modal, Stack, Switch, Table, Text, Title } from "@mantine/core";
+import { ActionIcon, Alert, Button, Divider, Grid, Group, Modal, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
@@ -44,6 +44,9 @@ export function MenuPage() {
   return (
     <Stack>
       <Title order={2}>Menü</Title>
+      {(categories.isError || products.isError) && (
+        <Alert color="red">Menü yüklenemedi. Sayfayı yenileyip tekrar deneyin.</Alert>
+      )}
       <Grid>
         <Grid.Col span={{ base: 12, md: 4 }}>
           <CategoryList categories={categories.data ?? []} selectedId={selectedId} onSelect={setChosenId} />
@@ -53,7 +56,7 @@ export function MenuPage() {
             <Title order={4}>Ürünler</Title>
             <Button size="xs" disabled={!selectedId} onClick={() => setEditing("new")}>Ürün ekle</Button>
           </Group>
-          {shown.length === 0 && <Text c="dimmed">Bu kategoride ürün yok.</Text>}
+          {products.isSuccess && shown.length === 0 && <Text c="dimmed">Bu kategoride ürün yok.</Text>}
           {shown.length > 0 && (
             <Table verticalSpacing="sm">
               <Table.Tbody>

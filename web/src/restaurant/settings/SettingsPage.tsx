@@ -33,7 +33,14 @@ export function SettingsPage() {
     },
   });
 
-  if (!form) return <Title order={2}>Ayarlar</Title>;
+  if (!form) return (
+    <Stack>
+      <Title order={2}>Ayarlar</Title>
+      {restaurant.isError && (
+        <Alert color="red">Restoran bilgileri yüklenemedi. Sayfayı yenileyip tekrar deneyin.</Alert>
+      )}
+    </Stack>
+  );
   const set = <K extends keyof RestaurantUpdateRequest>(key: K, value: RestaurantUpdateRequest[K]) =>
     setForm({ ...form, [key]: value });
 

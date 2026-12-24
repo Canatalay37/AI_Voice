@@ -91,3 +91,9 @@ test("reactivate needs no confirmation", async () => {
   await userEvent.click(await screen.findByLabelText("Napoli Pizza aktif"));
   await waitFor(() => expect(body).toEqual({ isActive: true }));
 });
+
+test("tenants that fail to load say so", async () => {
+  server.use(http.get("/api/admin/tenants", () => HttpResponse.json({ title: "x" }, { status: 500 })));
+  renderWithProviders(<TenantsPage />, adminSession);
+  expect(await screen.findByText("Restoranlar yüklenemedi. Sayfayı yenileyip tekrar deneyin.")).toBeInTheDocument();
+});

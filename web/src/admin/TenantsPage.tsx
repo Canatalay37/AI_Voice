@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Group, Modal, Stack, Switch, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, Modal, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../api/client";
@@ -34,6 +34,7 @@ export function TenantsPage() {
         <Button onClick={() => setCreating(true)}>Yeni restoran</Button>
       </Group>
 
+      {tenants.isError && <Alert color="red">Restoranlar yüklenemedi. Sayfayı yenileyip tekrar deneyin.</Alert>}
       {tenants.data?.length === 0 && <Text c="dimmed">Henüz restoran yok.</Text>}
       {tenants.data && tenants.data.length > 0 && (
         <Table striped verticalSpacing="sm">
