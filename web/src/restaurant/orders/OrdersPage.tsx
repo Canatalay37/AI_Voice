@@ -22,9 +22,8 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** "Active" ignores the date so an order that came in before midnight and is still open never disappears. */
-function ordersUrl(filter: Filter): string {
-  if (filter === "active") return "/api/restaurant/orders";
+/** Any other filter than "active": today's orders, optionally of one status. */
+function filteredUrl(filter: Exclude<Filter, "active">): string {
   const params = new URLSearchParams({ date: todayLocal() });
   if (filter !== "today") params.set("status", filter);
   return `/api/restaurant/orders?${params}`;
@@ -38,20 +37,27 @@ export function OrdersPage({ refreshMs = 10_000 }: { refreshMs?: number }) {
   const [selected, setSelected] = useState<OrderDto | null>(null);
   const [cancelling, setCancelling] = useState<OrderDto | null>(null);
 
-  const orders = useQuery({
+  // Always-on feed of unfinished orders (any day): drives the alert whatever filter is on screen, and keeps polling
+  // while the tab is in the background — the whole point is not to miss an order nobody is looking at.
+  const active = useQuery({
+    queryKey: ["orders", "active"],
+    queryFn: () => apiFetch<OrderDto[]>("/api/restaurant/orders?active=true"),
+    refetchInterval: refreshMs,
+    refetchIntervalInBackground: true,
+  });
+  const filtered = useQuery({
     queryKey: ["orders", filter],
-    queryFn: async () => {
-      const list = await apiFetch<OrderDto[]>(ordersUrl(filter));
-      return filter === "active" ? list.filter(o => !isFinished(o.status)) : list;
-    },
+    queryFn: () => apiFetch<OrderDto[]>(filteredUrl(filter as Exclude<Filter, "active">)),
+    enabled: filter !== "active",
     refetchInterval: refreshMs,
   });
+  const orders = filter === "active" ? active : filtered;
 
-  const fresh = useNewOrderAlert(orders.data, ids => {
-    const numbers = orders.data?.filter(o => ids.includes(o.id)).map(o => `#${o.orderNumber}`) ?? [];
+  const fresh = useNewOrderAlert(active.data, ids => {
+    const numbers = active.data?.filter(o => ids.includes(o.id)).map(o => `#${o.orderNumber}`) ?? [];
     notifications.show({ title: "Yeni sipariş", message: numbers.join(", ") || "Yeni sipariş geldi", color: "red" });
     if (soundOn) playNewOrderSound();
-  }, filter);
+  });
 
   const changeStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: OrderStatus }) =>

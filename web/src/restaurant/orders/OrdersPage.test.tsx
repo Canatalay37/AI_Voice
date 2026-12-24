@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
+import { focusManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -21,16 +22,17 @@ function order(n: number, status: OrderStatus, type: OrderType = "Delivery", cre
 
 const card = (n: number) => screen.findByTestId(`order-${n}`);
 
-test("active filter shows unfinished orders from any day", async () => {
+test("active filter asks the API for unfinished orders of any day", async () => {
   let url = "";
   server.use(http.get("/api/restaurant/orders", ({ request }) => {
     url = request.url;
-    return HttpResponse.json([order(2, "Completed"), order(1, "Pending", "Delivery", "2026-12-23T22:00:00Z")]);
+    return HttpResponse.json([order(1, "Pending", "Delivery", "2026-12-23T22:00:00Z")]);
   }));
   renderWithProviders(<OrdersPage />, ownerSession);
   expect(await card(1)).toBeInTheDocument();
-  expect(screen.queryByTestId("order-2")).not.toBeInTheDocument();
-  expect(new URL(url).searchParams.has("date")).toBe(false);
+  const params = new URL(url).searchParams;
+  expect(params.get("active")).toBe("true");
+  expect(params.has("date")).toBe(false);
 });
 
 test("shows only valid buttons", async () => {
@@ -117,4 +119,35 @@ test("switching filter does not mark old orders as new", async () => {
   await userEvent.click(screen.getByText("Bugün"));
   expect(await card(9)).toHaveAttribute("data-new", "false");
   expect(screen.queryByText("Yeni sipariş")).not.toBeInTheDocument();
+});
+
+afterEach(() => focusManager.setFocused(undefined));
+
+/** Active orders (the alert feed) grow over time; any other filter gets a fixed list. */
+function activeFeed(initial: OrderDto[], other: OrderDto[] = []) {
+  const state = { active: initial };
+  server.use(http.get("/api/restaurant/orders", ({ request }) =>
+    HttpResponse.json(new URL(request.url).searchParams.get("active") === "true" ? state.active : other)));
+  return state;
+}
+
+test("new order is announced while another filter is shown", async () => {
+  const feed = activeFeed([order(1, "Pending")], [order(20, "Completed")]);
+  renderWithProviders(<OrdersPage refreshMs={50} />, ownerSession);
+  expect(await card(1)).toBeInTheDocument();
+  await userEvent.click(screen.getByText("Tamamlandı"));
+  expect(await card(20)).toBeInTheDocument();
+
+  feed.active = [order(2, "Pending"), order(1, "Pending")];
+  expect(await screen.findByText("Yeni sipariş")).toBeInTheDocument();
+});
+
+test("keeps checking for orders while the tab is in the background", async () => {
+  const feed = activeFeed([order(1, "Pending")]);
+  renderWithProviders(<OrdersPage refreshMs={50} />, ownerSession);
+  expect(await card(1)).toBeInTheDocument();
+
+  focusManager.setFocused(false); // owner switched to another tab
+  feed.active = [order(3, "Pending"), order(1, "Pending")];
+  expect(await screen.findByText("Yeni sipariş")).toBeInTheDocument();
 });
