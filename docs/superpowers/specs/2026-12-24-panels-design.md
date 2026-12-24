@@ -59,8 +59,8 @@ Kullanıcı React'i seçti; nasıl yapılacağını bana bıraktı.
   restoran için 10 saniye yeterli. Daha önce görülmemiş bir sipariş id'si gelince vurgu + ses.
 - **Ses:** tarayıcılar kullanıcı etkileşimi olmadan ses çalmaz; siparişler sayfasında "Sesli uyarı: Açık/Kapalı"
   düğmesi olur, açılınca ses çalabilir hale gelir; tercih tarayıcıda hatırlanır.
-- **Sipariş listesi varsayılanı:** bugünün siparişleri (restoran saat dilimine göre, backend `date` filtresi) +
-  durum filtresi. Tamamlanan/iptal edilenler soluk görünür.
+- **Sipariş listesi varsayılanı: "Aktif"** — tarihten bağımsız tüm bitmemiş siparişler (gece yarısından önce gelip
+  hâlâ bekleyen sipariş kaybolmasın). Ayrıca "Bugün" (backend `date` filtresi) ve tek tek durum filtreleri.
 - **Durum butonları** backend'deki kuralın aynısını izler: yalnızca ileri; `OutForDelivery` yalnızca teslimatta;
   `Cancelled` tamamlanmamış her siparişte. (Backend yine de son sözü söyler; 409 gelirse mesaj gösterilir.)
 - **Token** tarayıcının `localStorage`'ında tutulur (sayfa yenilenince oturum kalsın diye). XSS riskine karşı
