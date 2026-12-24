@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, setUnauthorizedHandler } from "../api/client";
 import { clearSession, loadSession, saveSession, type Role, type Session } from "./session";
 
@@ -15,11 +16,14 @@ interface LoginResponse { token: string; expiresAt: string; role: Role; tenantId
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() => loadSession());
+  const queryClient = useQueryClient();
 
+  // Cached server data belongs to whoever was logged in; drop it so the next user never sees it, even briefly.
   const logout = useCallback(() => {
     clearSession();
+    queryClient.clear();
     setSession(null);
-  }, []);
+  }, [queryClient]);
 
   // Any 401 from the API means the session is gone (expired, or the user/restaurant was deactivated).
   useEffect(() => setUnauthorizedHandler(logout), [logout]);
@@ -27,10 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const result = await apiFetch<LoginResponse>("/api/auth/login", { method: "POST", body: { email, password } });
     const next: Session = { token: result.token, expiresAt: result.expiresAt, role: result.role, tenantId: result.tenantId };
+    queryClient.clear();
     saveSession(next);
     setSession(next);
     return next;
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(() => ({ session, login, logout }), [session, login, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
